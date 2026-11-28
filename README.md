@@ -10,7 +10,7 @@ Também vou analisar os custos de classificar um bom pagador como cliente de ris
 
 ## Estado atual
 
-Concluí a organização inicial e a leitura da base no notebook principal. Conferi as dimensões, os tipos, o resumo estatístico e a distribuição da variável alvo. Ainda vou aprofundar a análise com gráficos, definir a limpeza, treinar os modelos e construir a API.
+Concluí a leitura da base e a análise exploratória no notebook principal, com estatísticas, diagnóstico de qualidade e três figuras comentadas. Ainda vou definir a limpeza, separar os dados, treinar os modelos e construir a API.
 
 ## Organização prevista
 
@@ -60,7 +60,7 @@ O notebook usará `pathlib.Path` para procurar esse arquivo na pasta de execuç�
 
 ## Execução
 
-Uso Python 3.13 e um ambiente virtual `.venv` para manter as dependências deste projeto separadas das demais instalações do computador. Nesta etapa, preciso de pandas para ler os dados e ipykernel para executar o notebook. O `requirements.txt` registra as versões utilizadas; vou acrescentar outras bibliotecas quando forem necessárias.
+Uso Python 3.13 e um ambiente virtual `.venv` para manter as dependências deste projeto separadas das demais instalações do computador. Nesta etapa, preciso de pandas para ler os dados, matplotlib para os gráficos e ipykernel para executar o notebook. O `requirements.txt` registra as versões utilizadas; vou acrescentar outras bibliotecas quando forem necessárias.
 
 Na raiz do projeto, pelo terminal do VS Code, preparo o ambiente com:
 
@@ -81,11 +81,22 @@ Para executar o notebook:
 
 O kernel é o processo Python que executa as células. Selecionar a `.venv` garante que o notebook use as bibliotecas instaladas para este projeto.
 
-## Leitura inicial da base
+## Principais descobertas da análise exploratória
 
 Encontrei 32.581 registros e 12 colunas. A variável alvo contém 25.473 casos de pagamento em dia (78,18%) e 7.108 de inadimplência (21,82%). A classe de inadimplência é minoritária; vou considerar esse desbalanceamento nas etapas de treinamento e avaliação.
 
-Após os experimentos, vou acrescentar as descobertas da análise, o dicionário de dados atualizado, os resultados dos modelos e a justificativa da minha escolha final.
+No notebook, registrei três figuras: distribuição do alvo, histogramas do valor e da taxa do empréstimo e boxplots de idade e tempo de emprego. Identifiquei:
+
+- 165 linhas duplicadas, ainda sem remoção.
+- 895 valores ausentes em `person_emp_length` (2,75%) e 3.116 em `loan_int_rate` (9,56%).
+- Idade máxima de 144 anos e tempo de emprego máximo de 123 anos, valores suspeitos que vou investigar antes de definir a limpeza.
+- Assimetria à direita no valor do empréstimo: média de aproximadamente 9.589 e mediana de 8.000, nas unidades da base.
+
+Se eu previsse pagamento em dia para todos os registros, acertaria 78,18% da base sem identificar nenhum inadimplente. Por isso, vou avaliar recall e F1 da classe de inadimplência e os custos dos erros, além de comparar os modelos.
+
+Essas descobertas descrevem a base original. Vou remover duplicadas antes da separação e confirmar as decisões de imputação e tratamento de extremos usando somente o treino. O teste ficará reservado para a avaliação final.
+
+Após as próximas etapas, vou acrescentar o dicionário de dados atualizado, os resultados dos modelos e a justificativa da minha escolha final.
 
 ## Referências
 

@@ -1,5 +1,8 @@
 # Leitura e exploração dos dados.
 pandas==3.1.1
 
+# Gráficos da análise exploratória.
+matplotlib==3.11.2
+
 # Kernel Python para executar o notebook no VS Code.
 ipykernel==7.4.0
