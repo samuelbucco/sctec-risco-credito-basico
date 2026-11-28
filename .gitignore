@@ -1,0 +1,11 @@
+# Arquivos locais do macOS.
+.DS_Store
+
+# Ambiente virtual e arquivos temporários do Python e do Jupyter.
+.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Base original: disponível no link e nas instruções do README.
+/data/raw/*.csv
