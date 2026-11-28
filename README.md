@@ -4,13 +4,13 @@ Projeto avaliativo do curso **Integração de IA com Dados**, da etapa Aperfeiç
 
 ## Objetivo
 
-Estimar a probabilidade de inadimplência de um cliente a partir dos dados de uma solicitação de empréstimo. A variável alvo é `loan_status`: `1` indica inadimplência e `0` indica pagamento em dia.
+Neste projeto, meu objetivo é estimar a probabilidade de inadimplência de um cliente a partir dos dados de uma solicitação de empréstimo. A variável alvo é `loan_status`: `1` indica inadimplência e `0` indica pagamento em dia.
 
-A análise também discutirá os custos de classificar um bom pagador como cliente de risco e de aprovar crédito para alguém que se tornará inadimplente. Os valores financeiros utilizados serão hipóteses didáticas explicitamente documentadas.
+Também vou analisar os custos de classificar um bom pagador como cliente de risco e de aprovar crédito para alguém que se tornará inadimplente. Para essa análise, vou utilizar hipóteses financeiras didáticas e documentar os valores adotados.
 
 ## Estado atual
 
-Etapa 1: organização inicial. O projeto ainda não possui análise, modelo treinado ou API. As próximas etapas serão desenvolvidas e explicadas gradualmente.
+Concluí a organização inicial e a leitura da base no notebook principal. Conferi as dimensões, os tipos, o resumo estatístico e a distribuição da variável alvo. Ainda vou aprofundar a análise com gráficos, definir a limpeza, treinar os modelos e construir a API.
 
 ## Organização prevista
 
@@ -23,9 +23,9 @@ Etapa 1: organização inicial. O projeto ainda não possui análise, modelo tre
 | `models/modelo.joblib` | Pipeline vencedor e ponto de corte, gerados após a avaliação. |
 | `app/schemas.py` | Contratos de entrada e saída da API com Pydantic. |
 | `app/main.py` | API FastAPI com os endpoints `/health` e `/predict`. |
-| `requirements.txt` | Dependências, a definir quando prepararmos o ambiente. |
+| `requirements.txt` | Dependências necessárias para a etapa atual. |
 
-Os arquivos de implementação serão criados conforme chegarmos a cada etapa. Pastas vazias não são armazenadas pelo Git.
+Vou criar os arquivos de implementação conforme avançar nas etapas. Pastas vazias não são armazenadas pelo Git.
 
 ## Base de dados
 
@@ -60,9 +60,32 @@ O notebook usará `pathlib.Path` para procurar esse arquivo na pasta de execuç�
 
 ## Execução
 
-Ainda não há código para executar. As dependências e os comandos de instalação, execução do notebook e inicialização da API serão documentados nas etapas correspondentes.
+Uso Python 3.13 e um ambiente virtual `.venv` para manter as dependências deste projeto separadas das demais instalações do computador. Nesta etapa, preciso de pandas para ler os dados e ipykernel para executar o notebook. O `requirements.txt` registra as versões utilizadas; vou acrescentar outras bibliotecas quando forem necessárias.
 
-As descobertas da análise, o dicionário de dados atualizado, os resultados dos modelos e o veredito serão acrescentados após os experimentos.
+Na raiz do projeto, pelo terminal do VS Code, preparo o ambiente com:
+
+```bash
+python3.13 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+Esses comandos são para macOS/Linux. Neste ambiente de desenvolvimento, a `.venv` já foi criada e as dependências já foram instaladas.
+
+Para executar o notebook:
+
+1. Salvo a base em `data/raw/credit_risk_dataset.csv`, conforme as instruções acima.
+2. Abro `notebooks/risco_credito.ipynb` no VS Code, com as extensões Python e Jupyter da Microsoft instaladas.
+3. No seletor de kernel, escolho **Ambientes Python** e o Python da pasta `.venv`. Se ele não aparecer, uso **Selecionar outro kernel** e procuro esse ambiente.
+4. Executo as células de cima para baixo. Posso usar **Executar Tudo** ou estudar uma célula por vez.
+
+O kernel é o processo Python que executa as células. Selecionar a `.venv` garante que o notebook use as bibliotecas instaladas para este projeto.
+
+## Leitura inicial da base
+
+Encontrei 32.581 registros e 12 colunas. A variável alvo contém 25.473 casos de pagamento em dia (78,18%) e 7.108 de inadimplência (21,82%). A classe de inadimplência é minoritária; vou considerar esse desbalanceamento nas etapas de treinamento e avaliação.
+
+Após os experimentos, vou acrescentar as descobertas da análise, o dicionário de dados atualizado, os resultados dos modelos e a justificativa da minha escolha final.
 
 ## Referências
 
@@ -72,4 +95,4 @@ As descobertas da análise, o dicionário de dados atualizado, os resultados dos
 
 ## Versionamento
 
-O desenvolvimento será registrado em branches por etapa, com commits pequenos e mensagens semânticas. Antes de cada commit, todas as alterações, incluindo as realizadas pelo autor do projeto, serão revisadas.
+Vou registrar o desenvolvimento em branches por etapa, com commits pequenos e mensagens semânticas. Antes de cada commit, vou revisar todas as alterações para manter o histórico coerente com a evolução do projeto.
