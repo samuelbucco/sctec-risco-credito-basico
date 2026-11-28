@@ -10,7 +10,7 @@ Também vou analisar os custos de classificar um bom pagador como cliente de ris
 
 ## Estado atual
 
-Concluí a leitura, a análise exploratória, o recorte de qualidade e a separação em treino, validação e teste. Defini o tratamento dos nulos e dos demais outliers. Ainda vou implementar a imputação no pipeline, criar a variável de comprometimento de renda, treinar os modelos e construir a API.
+Concluí a leitura, a análise exploratória, o recorte de qualidade e a separação dos dados. Criei a variável de comprometimento de renda e os pipelines de preparação, ajustados somente no treino e conferidos na validação. Ainda vou treinar os modelos, avaliar suas decisões e construir a API.
 
 ## Organização prevista
 
@@ -60,7 +60,7 @@ O notebook usará `pathlib.Path` para procurar esse arquivo na pasta de execuç�
 
 ## Execução
 
-Uso Python 3.13 e um ambiente virtual `.venv` para manter as dependências deste projeto separadas das demais instalações do computador. Uso pandas para os dados, matplotlib para os gráficos, scikit-learn para a separação dos conjuntos e ipykernel para executar o notebook. Nas próximas etapas, scikit-learn também será usado nos pipelines e modelos. O `requirements.txt` registra as versões utilizadas.
+Uso Python 3.13 e um ambiente virtual `.venv` para manter as dependências deste projeto separadas das demais instalações do computador. Uso pandas para os dados, matplotlib para os gráficos, scikit-learn para a separação e os pipelines, e ipykernel para executar o notebook. Na modelagem, scikit-learn também será usado nos classificadores. O `requirements.txt` registra as versões utilizadas.
 
 Na raiz do projeto, pelo terminal do VS Code, preparo o ambiente com:
 
@@ -110,11 +110,44 @@ Restaram 32.409 registros elegíveis. Usei separação estratificada com `random
 
 Reservei primeiro 20% para teste; depois, separei 20% dos 80% restantes para validação. A proporção de inadimplência ficou próxima de 21,87% nos três conjuntos.
 
-No treino, o tempo de emprego tem média de 4,79, mediana de 4 e assimetria de 1,23. Escolhi a mediana para reduzir a influência da cauda à direita. Para a taxa de juros, a média de 11,05 e a mediana de 10,99 são próximas; a média também seria uma alternativa razoável. Mantive a mediana como estratégia numérica única, simples e menos sensível a extremos. O preenchimento será implementado dentro do pipeline, com estatísticas aprendidas somente no treino de cada experimento. Os nulos ainda não foram preenchidos.
+No treino, o tempo de emprego tem média de 4,79, mediana de 4 e assimetria de 1,23. Escolhi a mediana para reduzir a influência da cauda à direita. Para a taxa de juros, a média de 11,05 e a mediana de 10,99 são próximas; a média também seria uma alternativa razoável. Mantive a mediana como estratégia numérica única, simples e menos sensível a extremos. Implementei o preenchimento dentro dos pipelines, aprendendo as estatísticas somente no treino. Os DataFrames de entrada preservam os nulos; as matrizes transformadas não os apresentam.
 
 Calculei limites interquartis apenas no treino como diagnóstico. Vou manter os demais valores extremos, sem clipping nem remoção estatística: valores raros não são necessariamente erros. Vou considerar sua influência ao comparar Regressão Logística, com escalonamento, e Árvore de Decisão. O DataFrame original e o CSV foram preservados.
 
-Após as próximas etapas, vou acrescentar o dicionário de dados atualizado, os resultados dos modelos e a justificativa da minha escolha final.
+## Atributo e preparação
+
+Implementei `criar_comprometimento_renda` em `src/features.py`, com a fórmula `(loan_amnt / person_income) * 100`. A função exige renda e valor do empréstimo preenchidos e positivos, evitando divisão por zero, e retorna uma cópia dos dados com o novo atributo. Essas duas entradas já estão completas e positivas na base. O percentual representa o valor total do empréstimo em relação à renda informada, não uma prestação mensal.
+
+Substituí `loan_percent_income` por `comprometimento_renda` nas entradas selecionadas pelo preparador, pois representam aproximadamente a mesma informação. A função é chamada dentro do pipeline por um `FunctionTransformer`, garantindo a mesma regra no treino e, futuramente, na API.
+
+Usei `ColumnTransformer` para separar o tratamento das colunas:
+
+- Numéricas: imputação pela mediana e `StandardScaler` apenas na preparação para Regressão Logística.
+- Categóricas: imputação pela categoria mais frequente e `OneHotEncoder(handle_unknown="ignore")`. Não há nulos categóricos na base atual; a imputação cobre ausências futuras.
+
+Criei preparações independentes para as duas famílias. Ajustei ambas com `fit_transform` somente no treino e apliquei `transform` na validação. O teste permanece reservado. Na modelagem, vou criar pipelines completos com preparação e classificador para cada experimento, usando `class_weight="balanced"` nos estimadores.
+
+## Dicionário de dados
+
+| Coluna | Descrição | Uso na preparação |
+| --- | --- | --- |
+| `person_age` | Idade, em anos. | Numérica; recorte de 18 a 100 anos. |
+| `person_income` | Renda informada na base. | Numérica; entrada do cálculo do novo atributo. |
+| `person_home_ownership` | Categoria de situação de moradia. | Categórica. |
+| `person_emp_length` | Tempo de emprego, em anos. | Numérica; mediana nos valores ausentes. |
+| `loan_intent` | Finalidade declarada do empréstimo. | Categórica. |
+| `loan_grade` | Categoria de classificação do empréstimo. | Categórica. |
+| `loan_amnt` | Valor total do empréstimo. | Numérica; entrada do cálculo do novo atributo. |
+| `loan_int_rate` | Taxa de juros em percentual. | Numérica; mediana nos valores ausentes. |
+| `loan_status` | Alvo: 0 para pagamento em dia e 1 para inadimplência. | Separada das entradas. |
+| `loan_percent_income` | Razão aproximada entre valor do empréstimo e renda, em fração. | Substituída pelo novo atributo. |
+| `cb_person_default_on_file` | Indicador de inadimplência registrada no histórico. | Categórica. |
+| `cb_person_cred_hist_length` | Tempo de histórico de crédito, em anos. | Numérica. |
+| `comprometimento_renda` | `(loan_amnt / person_income) * 100`. | Nova numérica, em percentual. |
+
+O roteiro não especifica moeda nem periodicidade da renda; mantenho as unidades informadas na base. Considero o indicador de inadimplência histórica disponível no momento da solicitação. Essa é uma hipótese de uso: sem datas no arquivo, não consigo verificar a ordem temporal dos registros. Em uma aplicação real, seria necessário confirmar essa disponibilidade para evitar informação posterior ao evento previsto.
+
+Após as próximas etapas, vou acrescentar os resultados dos modelos e a justificativa da minha escolha final.
 
 ## Referências
 
