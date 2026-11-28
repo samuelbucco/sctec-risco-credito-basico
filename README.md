@@ -10,7 +10,7 @@ Também vou analisar os custos de classificar um bom pagador como cliente de ris
 
 ## Estado atual
 
-Concluí a leitura, a análise exploratória, o recorte de qualidade e a separação dos dados. Criei a variável de comprometimento de renda e os pipelines de preparação, ajustados somente no treino e conferidos na validação. Ainda vou treinar os modelos, avaliar suas decisões e construir a API.
+Concluí a preparação dos dados e comparei oito configurações de modelos. Selecionei uma Regressão Logística e uma Árvore de Decisão pela validação, com diagnóstico de overfitting. Ainda vou analisar os custos e os pontos de corte, apresentar a avaliação final no teste, exportar o campeão e construir a API.
 
 ## Organização prevista
 
@@ -60,7 +60,7 @@ O notebook usará `pathlib.Path` para procurar esse arquivo na pasta de execuç�
 
 ## Execução
 
-Uso Python 3.13 e um ambiente virtual `.venv` para manter as dependências deste projeto separadas das demais instalações do computador. Uso pandas para os dados, matplotlib para os gráficos, scikit-learn para a separação e os pipelines, e ipykernel para executar o notebook. Na modelagem, scikit-learn também será usado nos classificadores. O `requirements.txt` registra as versões utilizadas.
+Uso Python 3.13 e um ambiente virtual `.venv` para manter as dependências deste projeto separadas das demais instalações do computador. Uso pandas para os dados, matplotlib para os gráficos, scikit-learn para a separação, os pipelines e os classificadores, e ipykernel para executar o notebook. O `requirements.txt` registra as versões utilizadas.
 
 Na raiz do projeto, pelo terminal do VS Code, preparo o ambiente com:
 
@@ -125,7 +125,24 @@ Usei `ColumnTransformer` para separar o tratamento das colunas:
 - Numéricas: imputação pela mediana e `StandardScaler` apenas na preparação para Regressão Logística.
 - Categóricas: imputação pela categoria mais frequente e `OneHotEncoder(handle_unknown="ignore")`. Não há nulos categóricos na base atual; a imputação cobre ausências futuras.
 
-Criei preparações independentes para as duas famílias. Ajustei ambas com `fit_transform` somente no treino e apliquei `transform` na validação. O teste permanece reservado. Na modelagem, vou criar pipelines completos com preparação e classificador para cada experimento, usando `class_weight="balanced"` nos estimadores.
+Criei preparações independentes para as duas famílias. Conferi ambas com `fit_transform` somente no treino e `transform` na validação. Na modelagem, montei um pipeline completo e novo com preparação e classificador para cada experimento, usando `class_weight="balanced"` nos estimadores. O teste permanece reservado.
+
+## Comparação de modelos e overfitting
+
+Comparei Regressão Logística com `C` em `[0.01, 0.1, 1, 10]` e Árvore de Decisão com `max_depth` em `[3, 5, 10, None]`. Cada experimento foi ajustado somente no treino, incluindo as transformações e os pesos de classe. Mantive o ponto de corte em 0,50 nesta etapa.
+
+Escolhi uma configuração por família pelo maior F1 da classe de inadimplência na validação. Usei ROC-AUC de validação para desempate e, em empate completo, a primeira configuração na ordem definida, mais restrita. Os dois selecionados foram:
+
+| Família e configuração | F1 treino | F1 validação | Recall validação | ROC-AUC validação |
+| --- | --- | --- | --- | --- |
+| Regressão Logística, `C=0.1` | 0,6450 | 0,6552 | 0,7716 | 0,8708 |
+| Árvore de Decisão, `max_depth=10` | 0,8066 | 0,7565 | 0,7478 | 0,8949 |
+
+Na regressão, aumentar `C` além de 0,1 não melhorou o F1 de validação. As diferenças entre as três configurações menos restritas são pequenas, sem um distanciamento crescente entre treino e validação.
+
+Na árvore, o F1 de validação aumentou até a profundidade 10. Nessa configuração, a diferença de F1 entre treino e validação foi de aproximadamente 0,0501. A árvore sem limite atingiu F1 de 1,0000 no treino, mas caiu para 0,7475 na validação, evidenciando overfitting. Por isso, selecionei a profundidade 10, que obteve o melhor F1 de validação, em vez de escolher pelo treino perfeito.
+
+A árvore selecionada teve melhor F1 e ROC-AUC, enquanto a regressão teve recall maior no corte 0,50. Ainda não defini o campeão: vou comparar custos e pontos de corte na validação. Depois de fixar essas escolhas, apresentarei a avaliação final dos dois selecionados no teste e a tabela de treino versus teste das oito configurações, sem reajustar a seleção por esses resultados. A comparação atual usa uma única divisão estratificada, sem validação cruzada.
 
 ## Dicionário de dados
 
@@ -147,7 +164,7 @@ Criei preparações independentes para as duas famílias. Ajustei ambas com `fit
 
 O roteiro não especifica moeda nem periodicidade da renda; mantenho as unidades informadas na base. Considero o indicador de inadimplência histórica disponível no momento da solicitação. Essa é uma hipótese de uso: sem datas no arquivo, não consigo verificar a ordem temporal dos registros. Em uma aplicação real, seria necessário confirmar essa disponibilidade para evitar informação posterior ao evento previsto.
 
-Após as próximas etapas, vou acrescentar os resultados dos modelos e a justificativa da minha escolha final.
+Após a avaliação financeira, vou acrescentar a justificativa da escolha final, o ponto de corte e as métricas de teste.
 
 ## Referências
 
