@@ -10,7 +10,7 @@ Também vou analisar os custos de classificar um bom pagador como cliente de ris
 
 ## Estado atual
 
-Concluí a leitura da base e a análise exploratória no notebook principal, com estatísticas, diagnóstico de qualidade e três figuras comentadas. Ainda vou definir a limpeza, separar os dados, treinar os modelos e construir a API.
+Concluí a leitura, a análise exploratória, o recorte de qualidade e a separação em treino, validação e teste. Defini o tratamento dos nulos e dos demais outliers. Ainda vou implementar a imputação no pipeline, criar a variável de comprometimento de renda, treinar os modelos e construir a API.
 
 ## Organização prevista
 
@@ -60,7 +60,7 @@ O notebook usará `pathlib.Path` para procurar esse arquivo na pasta de execuç�
 
 ## Execução
 
-Uso Python 3.13 e um ambiente virtual `.venv` para manter as dependências deste projeto separadas das demais instalações do computador. Nesta etapa, preciso de pandas para ler os dados, matplotlib para os gráficos e ipykernel para executar o notebook. O `requirements.txt` registra as versões utilizadas; vou acrescentar outras bibliotecas quando forem necessárias.
+Uso Python 3.13 e um ambiente virtual `.venv` para manter as dependências deste projeto separadas das demais instalações do computador. Uso pandas para os dados, matplotlib para os gráficos, scikit-learn para a separação dos conjuntos e ipykernel para executar o notebook. Nas próximas etapas, scikit-learn também será usado nos pipelines e modelos. O `requirements.txt` registra as versões utilizadas.
 
 Na raiz do projeto, pelo terminal do VS Code, preparo o ambiente com:
 
@@ -87,14 +87,32 @@ Encontrei 32.581 registros e 12 colunas. A variável alvo contém 25.473 casos d
 
 No notebook, registrei três figuras: distribuição do alvo, histogramas do valor e da taxa do empréstimo e boxplots de idade e tempo de emprego. Identifiquei:
 
-- 165 linhas duplicadas, ainda sem remoção.
+- 165 linhas duplicadas na base original, removidas na etapa de limpeza.
 - 895 valores ausentes em `person_emp_length` (2,75%) e 3.116 em `loan_int_rate` (9,56%).
-- Idade máxima de 144 anos e tempo de emprego máximo de 123 anos, valores suspeitos que vou investigar antes de definir a limpeza.
+- Idade máxima de 144 anos e tempo de emprego máximo de 123 anos, valores suspeitos investigados no recorte de qualidade descrito abaixo.
 - Assimetria à direita no valor do empréstimo: média de aproximadamente 9.589 e mediana de 8.000, nas unidades da base.
 
 Se eu previsse pagamento em dia para todos os registros, acertaria 78,18% da base sem identificar nenhum inadimplente. Por isso, vou avaliar recall e F1 da classe de inadimplência e os custos dos erros, além de comparar os modelos.
 
-Essas descobertas descrevem a base original. Vou remover duplicadas antes da separação e confirmar as decisões de imputação e tratamento de extremos usando somente o treino. O teste ficará reservado para a avaliação final.
+Essas descobertas descrevem a base original. Os procedimentos de limpeza e separação estão registrados a seguir; o teste ficará reservado para a avaliação final.
+
+## Limpeza e separação
+
+Removi as 165 duplicadas antes da divisão. Adotei o recorte didático de idade entre 18 e 100 anos, inclusive, e excluí tempos de emprego negativos ou maiores que a idade. O limite etário é uma hipótese de escopo deste projeto, não uma regra universal. Sem uma fonte para corrigir os valores suspeitos, excluí cinco registros com idades de 123 ou 144 anos e dois com tempo de emprego maior que a idade. A futura API deverá respeitar o mesmo escopo.
+
+Restaram 32.409 registros elegíveis. Usei separação estratificada com `random_state=42`:
+
+| Conjunto | Registros | Percentual aproximado da base elegível | Finalidade |
+| --- | --- | --- | --- |
+| Treino | 20.741 | 64% | Ajustar as transformações e os modelos. |
+| Validação | 5.186 | 16% | Escolher configurações e ponto de corte. |
+| Teste | 6.482 | 20% | Avaliar as escolhas finais. |
+
+Reservei primeiro 20% para teste; depois, separei 20% dos 80% restantes para validação. A proporção de inadimplência ficou próxima de 21,87% nos três conjuntos.
+
+No treino, o tempo de emprego tem média de 4,79, mediana de 4 e assimetria de 1,23. Escolhi a mediana para reduzir a influência da cauda à direita. Para a taxa de juros, a média de 11,05 e a mediana de 10,99 são próximas; a média também seria uma alternativa razoável. Mantive a mediana como estratégia numérica única, simples e menos sensível a extremos. O preenchimento será implementado dentro do pipeline, com estatísticas aprendidas somente no treino de cada experimento. Os nulos ainda não foram preenchidos.
+
+Calculei limites interquartis apenas no treino como diagnóstico. Vou manter os demais valores extremos, sem clipping nem remoção estatística: valores raros não são necessariamente erros. Vou considerar sua influência ao comparar Regressão Logística, com escalonamento, e Árvore de Decisão. O DataFrame original e o CSV foram preservados.
 
 Após as próximas etapas, vou acrescentar o dicionário de dados atualizado, os resultados dos modelos e a justificativa da minha escolha final.
 
