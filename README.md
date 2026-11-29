@@ -10,7 +10,7 @@ Também vou analisar os custos de classificar um bom pagador como cliente de ris
 
 ## Estado atual
 
-Concluí a análise, a modelagem, a avaliação final e a API local. Uso a Árvore de Decisão com profundidade 10 e ponto de corte 0,30, definidos pela validação, com o pipeline salvo em `models/modelo.joblib`. A API já foi verificada com requisições HTTP reais; ainda vou preparar a apresentação em vídeo e revisar a entrega.
+Concluí a análise, a modelagem, a avaliação final e a API local. Uso a Árvore de Decisão com profundidade 10 e ponto de corte 0,30, definidos pela validação, com o pipeline salvo em `models/modelo.joblib`. Revisei os requisitos técnicos e preparei o roteiro de apresentação ao final deste README. A gravação do vídeo e a submissão no AVA ainda estão pendentes.
 
 ## Organização
 
@@ -37,7 +37,7 @@ Salve-o como `data/raw/credit_risk_dataset.csv`, criando as pastas se necessári
 
 O notebook usará `pathlib.Path` para procurar esse arquivo na pasta de execução e nas pastas superiores. Assim, poderá ser executado pela raiz do projeto ou por `notebooks/`. Depois de encontrar a raiz, os demais caminhos serão montados a partir dela.
 
-## Etapas planejadas
+## Etapas do projeto
 
 1. Organizar o projeto e iniciar o versionamento.
 2. Ler a base e compreender as colunas e a variável alvo.
@@ -264,7 +264,53 @@ A API carrega esse artefato e aplica `probabilidade >= threshold` para classific
 
 O roteiro não especifica moeda nem periodicidade da renda; mantenho as unidades informadas na base. Considero o indicador de inadimplência histórica disponível no momento da solicitação. Essa é uma hipótese de uso: sem datas no arquivo, não consigo verificar a ordem temporal dos registros. Em uma aplicação real, seria necessário confirmar essa disponibilidade para evitar informação posterior ao evento previsto.
 
-Ainda vou preparar a apresentação em vídeo, demonstrando a análise, a modelagem, o veredito e a API em funcionamento pelo Swagger.
+## Revisão dos requisitos
+
+| Exigência do roteiro | Evidência no projeto |
+| --- | --- |
+| Estatísticas, pelo menos três gráficos e diagnóstico da EDA | Seções 1 e 2 do notebook, com saídas e interpretações. |
+| Duplicadas, nulos e outliers com justificativas | Seção 3; imputação executada nos pipelines da seção 4. |
+| Atributo obrigatório reutilizado no treino e na API | `src/features.py`, chamado pelo pipeline completo salvo. |
+| Separação estratificada, preparação segura e desbalanceamento | Seções 3 a 5; estatísticas e pesos aprendidos somente no treino. |
+| Duas famílias com quatro configurações de complexidade cada | Seção 5, com oito pipelines independentes. |
+| Diagnóstico de overfitting e comparação de treino e teste | Curvas na seção 5 e tabela final das oito configurações na seção 6. |
+| Relatórios completos e matrizes dos dois selecionados | Seção 6, após definir as decisões pela validação. |
+| Custos dos erros, avaliação do corte e veredito | Seção 6 e resumo executivo neste README. |
+| Pipeline campeão e corte serializados | `models/modelo.joblib`. |
+| API com Pydantic, `/health` e `/predict` | `app/schemas.py` e `app/main.py`; verificação com HTTP real. |
+| Dependências, dicionário e instruções de execução | `requirements.txt` e este README. |
+
+Usei validação dentro dos 80% de desenvolvimento para escolher configurações e cortes. Depois de fixar as escolhas, apresentei também a tabela de treino e teste exigida pelo roteiro. Assim, mantive o teste fora das decisões de ajuste. Os experimentos e as verificações de execução foram realizados nas etapas correspondentes; esta revisão conferiu sua presença e coerência.
+
+## Roteiro da apresentação em vídeo
+
+Planejei uma apresentação de **6min40s**, com 20 segundos de margem para o limite de sete minutos. Vou usar as falas como guia, ensaiar e adaptá-las ao que consigo explicar com clareza.
+
+Antes de gravar, deixo o notebook com as saídas já executadas, o terminal com Uvicorn rodando e o navegador em `http://127.0.0.1:8000/docs`. Mantenho o JSON de exemplo deste README pronto para copiar. A demonstração da API será executada durante a gravação.
+
+| Tempo | O que mostro | Fala de apoio |
+| --- | --- | --- |
+| 0:00–0:40 | Objetivo no README e estrutura do projeto. | “Escolhi risco de crédito para prever inadimplência. O alvo é `loan_status`: 1 indica inadimplência e 0 indica pagamento em dia. Quero identificar clientes de risco considerando o custo de negar um bom pagador e de aprovar um inadimplente.” |
+| 0:40–2:00 | EDA, barras do alvo, diagnóstico de nulos e boxplots. | “A base original tem 32.581 registros e 12 colunas, com 21,82% de inadimplência. Encontrei 165 duplicadas e nulos em tempo de emprego e taxa de juros. Removi as duplicadas e sete registros pelo recorte de qualidade documentado. Mantive os demais extremos, pois um valor raro não é necessariamente um erro.” |
+| 2:00–2:50 | Separação, `src/features.py` e construção do pipeline. | “Reservei 20% para teste e separei validação dentro dos 80% restantes. Escolhi a mediana usando o treino, principalmente pela assimetria do tempo de emprego. O pipeline aprende imputação, categorias e escala somente no treino. A função de comprometimento de renda é reutilizada na API, verifica as entradas e impede divisão por zero. Usei pesos de classe para o desbalanceamento.” |
+| 2:50–4:05 | Tabela e curvas da seção 5; tabela de treino e teste da seção 6. | “Comparei quatro valores de `C` na Regressão Logística e quatro profundidades na árvore. Escolhi uma configuração por família pelo F1 de validação. A árvore sem limite atingiu F1 de 1 no treino, mas 0,7568 no teste: isso evidencia overfitting. A profundidade 10 generalizou melhor nessa comparação. As escolhas foram feitas antes de consultar o teste.” |
+| 4:05–5:20 | Curva de custo, decisão campeã e matriz de confusão. | “Assumi custos didáticos de mil reais por falso positivo e cinco mil por falso negativo. A validação selecionou a árvore de profundidade 10 com corte 0,30. Reduzir o corte aumentou a identificação de inadimplentes e os alertas sobre bons pagadores, mas reduziu o custo simulado. No teste, identifiquei 1.152 de 1.418 inadimplentes, com recall de 81,24%. Restaram 266 falsos negativos e 642 falsos positivos. Esses custos são hipóteses, não economia real comprovada.” |
+| 5:20–6:40 | Terminal com Uvicorn, contratos e requisição no Swagger. | “A API carrega o pipeline e o corte salvos na inicialização. O Pydantic valida as entradas. Vou consultar `/health` e executar `/predict` com este JSON. A resposta traz probabilidade, classe, risco, corte e ação da simulação. O novo atributo e os tratamentos são aplicados pelo mesmo pipeline usado na avaliação.” |
+
+Na demonstração, executo primeiro `/health`; em seguida, uso **Try it out** e **Execute** em `/predict`. Destaco a resposta HTTP 200 e o corte 0,30. Se houver tempo, repito com renda zero para mostrar a rejeição HTTP 422. Encerro até 6min40s, sem executar novamente o treinamento durante o vídeo.
+
+## Entrega no AVA
+
+- Repositório: [sctec-risco-credito-basico](https://github.com/samuelbucco/sctec-risco-credito-basico).
+- Vídeo: gravação e publicação pendentes.
+- Prazo indicado no roteiro: **30/11/2026**.
+
+Antes da submissão, vou:
+
+- [ ] Gravar a tela, cobrindo os cinco tópicos e a requisição real da API, em até sete minutos.
+- [ ] Publicar o vídeo no YouTube como não listado ou no Google Drive com acesso de leitor.
+- [ ] Conferir se o professor consegue abrir o repositório e o vídeo.
+- [ ] Submeter os dois links na atividade Projeto Avaliativo Final do AVA.
 
 ## Referências
 
