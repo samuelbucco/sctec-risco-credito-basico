@@ -10,9 +10,9 @@ Também vou analisar os custos de classificar um bom pagador como cliente de ris
 
 ## Estado atual
 
-Concluí a preparação, a comparação dos modelos, a avaliação financeira e a avaliação final no teste. Escolhi a Árvore de Decisão com profundidade 10 e ponto de corte 0,30, definidos pela validação, e salvei o pipeline completo em `models/modelo.joblib`. A próxima etapa será construir a API.
+Concluí a análise, a modelagem, a avaliação final e a API local. Uso a Árvore de Decisão com profundidade 10 e ponto de corte 0,30, definidos pela validação, com o pipeline salvo em `models/modelo.joblib`. A API já foi verificada com requisições HTTP reais; ainda vou preparar a apresentação em vídeo e revisar a entrega.
 
-## Organização prevista
+## Organização
 
 | Caminho | Finalidade |
 | --- | --- |
@@ -25,7 +25,7 @@ Concluí a preparação, a comparação dos modelos, a avaliação financeira e 
 | `app/main.py` | API FastAPI com os endpoints `/health` e `/predict`. |
 | `requirements.txt` | Dependências necessárias para a etapa atual. |
 
-Vou criar os arquivos de implementação conforme avançar nas etapas. Pastas vazias não são armazenadas pelo Git.
+Concentrei a análise e os experimentos no notebook principal. Separei a função de atributo em `src/` e os contratos e endpoints da API em `app/`.
 
 ## Base de dados
 
@@ -60,7 +60,7 @@ O notebook usará `pathlib.Path` para procurar esse arquivo na pasta de execuç�
 
 ## Execução
 
-Uso Python 3.13 e um ambiente virtual `.venv` para manter as dependências deste projeto separadas das demais instalações do computador. Uso pandas para os dados, matplotlib para os gráficos, scikit-learn para os pipelines e classificadores, joblib para o artefato e ipykernel para executar o notebook. O `requirements.txt` registra as versões utilizadas.
+Uso Python 3.13 e um ambiente virtual `.venv` para manter as dependências deste projeto separadas das demais instalações do computador. Uso pandas para os dados, matplotlib para os gráficos, scikit-learn para os pipelines e classificadores, joblib para o artefato e ipykernel para o notebook. Para a API, uso FastAPI, Pydantic e Uvicorn. O `requirements.txt` registra as versões utilizadas.
 
 Na raiz do projeto, pelo terminal do VS Code, preparo o ambiente com:
 
@@ -81,6 +81,75 @@ Para executar o notebook:
 
 O kernel é o processo Python que executa as células. Selecionar a `.venv` garante que o notebook use as bibliotecas instaladas para este projeto.
 
+## Execução da API local
+
+Na raiz do projeto, ativo o ambiente e inicio o servidor:
+
+```bash
+source .venv/bin/activate
+python -m uvicorn app.main:app --reload
+```
+
+`app.main:app` aponta para o objeto `app` do arquivo `app/main.py`. Uvicorn executa o servidor; `--reload` reinicia o processo quando altero o código durante o desenvolvimento. Para encerrar, uso `Ctrl+C` no terminal.
+
+O artefato `models/modelo.joblib` precisa estar disponível. Ele está versionado; para gerá-lo novamente, executo o notebook até a exportação. Para servir previsões, a API carrega o artefato e os módulos do projeto, sem precisar ler o CSV ou executar o notebook.
+
+Uso os seguintes endereços:
+
+- [GET /health](http://127.0.0.1:8000/health): informa o estado da API, o modelo carregado, a configuração, o corte e a versão.
+- [Swagger UI](http://127.0.0.1:8000/docs): documentação interativa para executar `POST /predict`.
+
+No Swagger, abro **POST /predict**, seleciono **Try it out**, informo o JSON e clico em **Execute**. Posso usar este exemplo:
+
+```json
+{
+  "person_age": 25,
+  "person_income": 50000,
+  "person_home_ownership": "RENT",
+  "person_emp_length": 3,
+  "loan_intent": "PERSONAL",
+  "loan_grade": "B",
+  "loan_amnt": 10000,
+  "loan_int_rate": 11,
+  "cb_person_default_on_file": "N",
+  "cb_person_cred_hist_length": 4
+}
+```
+
+Com o artefato atual, obtive esta resposta HTTP 200:
+
+```json
+{
+  "probabilidade_inadimplencia": 0.2570267061807601,
+  "classe_prevista": 0,
+  "classificacao_risco": "baixo",
+  "threshold_aplicado": 0.3,
+  "acao_recomendada": "Conceder crédito na simulação.",
+  "versao_modelo": "1.0.0"
+}
+```
+
+A probabilidade é a estimativa do modelo, entre 0 e 1. Com `probabilidade >= threshold`, a classe prevista é 1 e o risco é alto; abaixo do corte, a classe é 0 e o risco é baixo. As ações representam a política do exercício, com os custos hipotéticos documentados na avaliação financeira.
+
+## Organização e validação da API
+
+Em `app/schemas.py`, defini `ClienteEntrada` e `PredicaoSaida` com Pydantic. Os campos conservam os nomes da base para facilitar a ligação com o pipeline. Uso as categorias listadas no Swagger, mantendo a grafia original. As validações incluem:
+
+- Idade inteira entre 18 e 100 anos, conforme o recorte do projeto.
+- Renda e valor do empréstimo obrigatórios e positivos; números infinitos e `NaN` são rejeitados.
+- Tempo de emprego não negativo e menor ou igual à idade, quando informado.
+- Taxa de juros positiva, quando informada, e tempo de histórico de crédito inteiro não negativo.
+- Tempo de emprego e taxa de juros opcionais: posso omiti-los ou enviar `null`; o pipeline aplica as medianas aprendidas no treino.
+- Rejeição de campos extras. Envio apenas os dez campos de entrada; o pipeline calcula `comprometimento_renda`. O alvo `loan_status` e a coluna substituída `loan_percent_income` não fazem parte da requisição.
+
+Entradas inválidas recebem HTTP **422**, com a descrição dos problemas em `detail`. Para conferir, posso repetir o exemplo com `person_income` igual a zero ou com `person_emp_length` maior que `person_age`.
+
+Em `app/main.py`, usei `lifespan` para carregar o artefato uma vez na inicialização. Guardo-o em `app.state`, onde os endpoints podem acessá-lo. Localizo a raiz com `Path(__file__).resolve().parents[1]`, pois `main.py` fica dentro de `app/`, e monto o caminho do modelo a partir dela. Se o artefato estiver ausente, a inicialização informa como gerá-lo.
+
+No `/predict`, `model_dump()` transforma a entrada validada em um dicionário; pandas cria uma tabela com uma linha. O pipeline calcula o atributo, aplica os tratamentos já ajustados e estima a probabilidade. Comparo essa probabilidade com o corte salvo e monto a resposta conforme `PredicaoSaida`. A API aplica o modelo pronto, sem ajustar transformações ou treinar novamente.
+
+Verifiquei os endpoints com um servidor Uvicorn temporário e requisições HTTP reais: saúde, Swagger, respostas das duas classes, campos opcionais, equivalência ao artefato e rejeição de 17 entradas inválidas. O servidor de verificação foi encerrado; uso os comandos acima para iniciar minha própria sessão.
+
 ## Principais descobertas da análise exploratória
 
 Encontrei 32.581 registros e 12 colunas. A variável alvo contém 25.473 casos de pagamento em dia (78,18%) e 7.108 de inadimplência (21,82%). A classe de inadimplência é minoritária; vou considerar esse desbalanceamento nas etapas de treinamento e avaliação.
@@ -98,7 +167,7 @@ Essas descobertas descrevem a base original. Os procedimentos de limpeza e separ
 
 ## Limpeza e separação
 
-Removi as 165 duplicadas antes da divisão. Adotei o recorte didático de idade entre 18 e 100 anos, inclusive, e excluí tempos de emprego negativos ou maiores que a idade. O limite etário é uma hipótese de escopo deste projeto, não uma regra universal. Sem uma fonte para corrigir os valores suspeitos, excluí cinco registros com idades de 123 ou 144 anos e dois com tempo de emprego maior que a idade. A futura API deverá respeitar o mesmo escopo.
+Removi as 165 duplicadas antes da divisão. Adotei o recorte didático de idade entre 18 e 100 anos, inclusive, e excluí tempos de emprego negativos ou maiores que a idade. O limite etário é uma hipótese de escopo deste projeto, não uma regra universal. Sem uma fonte para corrigir os valores suspeitos, excluí cinco registros com idades de 123 ou 144 anos e dois com tempo de emprego maior que a idade. A API valida o mesmo escopo.
 
 Restaram 32.409 registros elegíveis. Usei separação estratificada com `random_state=42`:
 
@@ -118,7 +187,7 @@ Calculei limites interquartis apenas no treino como diagnóstico. Vou manter os 
 
 Implementei `criar_comprometimento_renda` em `src/features.py`, com a fórmula `(loan_amnt / person_income) * 100`. A função exige renda e valor do empréstimo preenchidos e positivos, evitando divisão por zero, e retorna uma cópia dos dados com o novo atributo. Essas duas entradas já estão completas e positivas na base. O percentual representa o valor total do empréstimo em relação à renda informada, não uma prestação mensal.
 
-Substituí `loan_percent_income` por `comprometimento_renda` nas entradas selecionadas pelo preparador, pois representam aproximadamente a mesma informação. A função é chamada dentro do pipeline por um `FunctionTransformer`, garantindo a mesma regra no treino e, futuramente, na API.
+Substituí `loan_percent_income` por `comprometimento_renda` nas entradas selecionadas pelo preparador, pois representam aproximadamente a mesma informação. A função é chamada dentro do pipeline por um `FunctionTransformer`, garantindo a mesma regra no treino e na API.
 
 Usei `ColumnTransformer` para separar o tratamento das colunas:
 
@@ -173,7 +242,7 @@ A comparação no corte 0,50 confirmou o diagnóstico de overfitting da árvore 
 
 Salvei o mesmo pipeline avaliado, ajustado nos 20.741 registros de treino, em `models/modelo.joblib`, junto com `threshold=0.30`, nome, configuração e versão. O notebook monta o caminho com `raiz / "models" / "modelo.joblib"`.
 
-A API carregará esse artefato e aplicará `probabilidade >= threshold` para classificar risco. O arquivo depende das bibliotecas do `requirements.txt` e do módulo `src/features.py`. Verifiquei seu carregamento e suas previsões em um processo Python novo.
+A API carrega esse artefato e aplica `probabilidade >= threshold` para classificar risco. O arquivo depende das bibliotecas do `requirements.txt` e do módulo `src/features.py`. Verifiquei seu carregamento e suas previsões em um processo Python novo.
 
 ## Dicionário de dados
 
@@ -195,7 +264,7 @@ A API carregará esse artefato e aplicará `probabilidade >= threshold` para cla
 
 O roteiro não especifica moeda nem periodicidade da renda; mantenho as unidades informadas na base. Considero o indicador de inadimplência histórica disponível no momento da solicitação. Essa é uma hipótese de uso: sem datas no arquivo, não consigo verificar a ordem temporal dos registros. Em uma aplicação real, seria necessário confirmar essa disponibilidade para evitar informação posterior ao evento previsto.
 
-A próxima etapa será disponibilizar o artefato em uma API FastAPI, com validação de entradas e os endpoints `/health` e `/predict`.
+Ainda vou preparar a apresentação em vídeo, demonstrando a análise, a modelagem, o veredito e a API em funcionamento pelo Swagger.
 
 ## Referências
 

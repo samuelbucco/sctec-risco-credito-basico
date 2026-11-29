@@ -10,5 +10,10 @@ scikit-learn==1.9.1
 # Salvamento e carregamento do pipeline campeão.
 joblib==1.6.0
 
+# API, servidor local e validação dos dados.
+fastapi==0.165.0
+uvicorn==0.55.0
+pydantic==2.14.4
+
 # Kernel Python para executar o notebook no VS Code.
 ipykernel==7.4.0
